@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; script-src 'sha256-FK1jUDt/u6zwsVZ2GB7G1GcVuOdJjVqG8zzzmNCqK5Q='; style-src 'sha256-kBsV5ZbP6E1HM9SL1Bpw6wAW5HAqU+A/cQydGTjvvbE='">
+<title>GateSheet · Badge preflight</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:4vw;background:#f6f6ef;color:#173b35;font:16px/1.5 system-ui}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:2px solid;padding-bottom:16px}strong{font-size:22px;letter-spacing:-1px}
+small,label,summary{font:bold 12px monospace;text-transform:uppercase;letter-spacing:1px}
+h1{font-size:clamp(34px,5vw,60px);letter-spacing:-.05em;line-height:1;margin-bottom:12px}
+section{background:white;border:1px solid #cbd4c9;border-radius:16px;padding:clamp(12px,3vw,30px);margin:24px 0}
+textarea{display:block;width:100%;margin:12px 0;padding:14px;background:#f5f8f7;color:inherit;font:15px/1.7 monospace;border:1px solid #a4bab5;border-radius:8px;tab-size:16;resize:vertical;white-space:pre;overflow:auto}
+button{background:#155546;color:white;font:bold 14px system-ui;padding:12px 16px;border:0;border-radius:8px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}#reset{background:none;color:#155546;text-decoration:underline}
+#stats{font-size:22px;font-weight:700}#list{margin:18px 0}
+.item{display:grid;grid-template-columns:40px 1fr 1fr;gap:8px;padding:12px 4px;border-top:1px solid #ddd;overflow-wrap:anywhere}
+.item[hidden]{display:none}
+.hold{color:#913717;background:#fff4e6}summary{cursor:pointer}p{max-width:68ch}
+input{width:100%;padding:12px;font:inherit;color:inherit;border:1px solid #a4bab5;border-radius:8px;margin:8px 0}
+h2{margin:0}#history,#matches{overflow-wrap:anywhere}
+#matches .row,#history div{border-top:1px solid #ddd;padding:12px 0}
+#clear{color:#913717;background:#fff4e6}#notice{color:#913717}
+#preview{border-color:#155546}
+#ids{max-height:35vh;overflow:auto;overflow-wrap:anywhere;font:16px/1.7 monospace}
+#cancel{background:#edf3ef;color:#155546}
+#filters{margin-top:20px}
+#reasons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#reasons button{background:white;color:#813514;border:1px solid #d9b99f;padding:10px 13px;border-radius:22px}
+#reasons [aria-pressed=true]{background:#913717;color:white;border-color:#913717}
+#reasons button:hover{border-color:#913717}
+
+button,summary{min-height:44px}
+summary{padding:14px 0}
+textarea{font-size:16px}
+#alert{background:#fff4e6;color:#813514;border-left:4px solid;padding:10px 14px;margin:12px 0}
+#alert:empty{display:none}
+#preview{scroll-margin:12px}
+:focus-visible{outline:3px solid #246ba3;outline-offset:3px}
+@media(max-width:600px){
+ header small{font-size:10px;letter-spacing:0}
+ header{gap:4px;padding-bottom:10px}
+ h1{font-size:clamp(23px,7.4vw,36px);margin:18px 0 8px}
+ h1+p{margin:0;font-size:15px}
+ section{margin:16px 0}
+ section:first-of-type{padding-bottom:0}
+ textarea{height:170px;tab-size:10;margin:6px 0 0}
+ #stats{font-size:clamp(16px,4.8vw,21px)}
+ #save,#download,#cancel{width:100%}
+ #preview .row{gap:8px}
+ #preview p{font-size:15px;margin:8px 0}
+ #ids{max-height:26vh;margin:10px 0}
+ .item{grid-template-columns:30px 1fr 1fr;font-size:15px}
+ #reasons button{padding:9px 11px}
+}
+</style>
+<header><strong>▥ GateSheet</strong><small>Badge desk &nbsp; / &nbsp; Local only</small></header>
+<h1>Check before you print.</h1>
+<p>Paste two spreadsheet columns without headers. The built-in example uses fictional names.</p>
+<section>
+<div class="row"><label for="data">Badge ID &nbsp; ⇥ &nbsp; Display name</label><button id="reset">Load example</button></div>
+<textarea id="data" rows="6" spellcheck="false" placeholder="Paste tab-separated rows"></textarea>
+<details><summary>Print rules</summary><p>One row per badge. Use a tab between columns. IDs use 1–16 ASCII letters, digits or internal hyphens. Duplicate IDs (ignoring case) hold every copy. Names allow up to 22 Unicode code points for this template. Formula prefixes, control characters and quotes are held. Empty lines are skipped. Check physical fit before printing.</p></details>
+</section>
+<div id="alert" role="alert"></div>
+<div class="row"><output id="stats" aria-live="polite"></output><button id="save">Preview batch</button></div>
+<section id="preview" hidden aria-labelledby="title">
+<h2 id="title" tabindex="-1">Batch preview</h2>
+<p>Check the IDs in file order. Cancel to keep history unchanged. Editing the roster closes this preview.</p>
+<ol id="ids" tabindex="0" aria-label="Badge IDs"></ol>
+<div class="row"><button id="cancel">Cancel</button><button id="download">Confirm download ↓</button></div>
+</section>
+<div id="filters" hidden>
+<small id="filter-label">Filter held rows</small>
+<div id="reasons" role="group" aria-labelledby="filter-label"></div>
+</div>
+<div id="list"></div>
+<footer>New rows only, in source order. Import both TSV columns as text.</footer>
+<section>
+<div class="row"><h2>Reprint desk</h2><button id="clear">Start new event</button></div>
+<p>Each download request reserves its IDs in this tab, even if canceled in the browser after confirmation. Check the file and printer before requesting a replacement. Other tabs and devices have separate histories.</p>
+<p id="notice"></p>
+<label for="query">Find an exported ID or name</label>
+<input type="search" id="query" autocomplete="off" spellcheck="false" placeholder="e.g. A01 or Maya">
+<div id="matches" aria-live="polite"></div>
+<details><summary id="count">Download history</summary><div id="history"></div></details>
+<p>History includes names. Start a new event to erase this tab’s roster and history. Delete downloaded files separately.</p>
+</section>
+<script>
+const el=id=>document.getElementById(id);
+const sample='A01\tMaya Chen\nA02\tSam Reed\na02\tAsh Singh\nA03\t\nA04\t林晓';
+function check(raw){
+ const rows=raw.split(/\r\n?|\n/).map((line,i)=>{
+  const [id,name='',...extra]=line.split('\t').map(s=>s.trim());
+  return {line:i+1,id,name,key:id.toUpperCase(),extra:extra.length,empty:line===''};
+ }).filter(r=>!r.empty);
+ const counts=new Map();
+ for(const {key} of rows) counts.set(key,(counts.get(key)||0)+1);
+ for(const r of rows){
+  const errors=[];
+  if(r.extra)errors.push('Extra columns');
+  if(!/^(?=.{1,16}$)[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/.test(r.id))errors.push('Invalid ID');
+  if(r.id && counts.get(r.key)>1)errors.push('Duplicate ID');
+  if(!r.name)errors.push('Missing name');
+  if([...r.name].length>22)errors.push('Name over 22');
+  if(/^[=+@-]|["\p{Cc}\p{Cf}]/u.test(r.name))errors.push('Check characters');
+  r.reasons=errors;
+  r.reason=errors.join(' · ');
+ }
+ return rows;
+}
+const storageKey='gatesheet.event.v1';
+let jobs=[],storageOK=true;
+try{
+ const saved=JSON.parse(sessionStorage.getItem(storageKey));
+ jobs=saved?.jobs??[];
+ el('data').value=saved?.data??sample;
+}catch{storageOK=false;el('data').value=sample}
+function persist(){
+ try{
+  sessionStorage.setItem(storageKey,JSON.stringify({data:el('data').value,jobs}));
+  storageOK=true;
+ }catch{storageOK=false}
+ el('notice').textContent=storageOK?'Roster and history survive reload in this tab only.':'';
+ el('alert').textContent=storageOK?'':'Downloads paused. Enable tab storage and check prior files.';
+ return storageOK;
+}
+function inspect(){
+ const records=new Map();
+ for(const job of jobs){
+  for(const [id,name] of job.rows){
+   const key=id.toUpperCase();
+   if(job.reprint)records.get(key).copies++;
+   else records.set(key,{key,id,name,copies:0,batch:job.number});
+  }
+ }
+ const rows=check(el('data').value);
+ for(const r of rows){
+  const previous=records.get(r.key);
+  if(!previous)continue;
+  if(previous.name!==r.name){
+   r.reasons.push('Name differs from export');
+   r.reason=r.reasons.join(' · ');
+  }
+  if(r.reason)previous.blocked=true;
+  else r.batch=previous.batch;
+ }
+ return {records,rows,fresh:rows.filter(r=>!r.reason&&!r.batch)};
+}
+function showMatches(records){
+ const query=el('query').value.trim().toUpperCase();
+ const box=el('matches');
+ box.replaceChildren();
+ for(const record of records.values()){
+  const {key,id,name,copies,batch,blocked}=record;
+  if(!query || (!key.includes(query)&&!name.toUpperCase().includes(query)))continue;
+  const row=document.createElement('div'),button=document.createElement('button');
+  row.className='row';
+  row.textContent=id+' · '+name+' · Batch '+batch+' · Reprints '+copies;
+  button.textContent=blocked?'Resolve hold first':'Reprint one';
+  button.disabled=blocked||!storageOK;
+  button.onclick=()=>{
+   const current=inspect().records.get(key);
+   if(!current||current.blocked)return;
+   if(confirm('Request one replacement for '+id+' · '+name+'? Previous reprint requests: '+copies+'. Check prior files first.'))requestFile([[id,name]],true);
+  };
+  row.append(button);box.append(row);
+ }
+ if(!box.childElementCount)box.textContent=query?'No matching exports.':'Search prior downloads to replace a single badge.';
+}
+let preview=null;
+function closePreview(){
+ preview=null;
+ el('preview').hidden=true;
+ el('ids').replaceChildren();
+}
+function renderFilters(holds){
+ const counts=new Map();
+ for(const reasons of holds.values()){
+  for(const reason of reasons)counts.set(reason,(counts.get(reason)||0)+1);
+ }
+ const group=el('reasons');
+ group.replaceChildren();
+ const held=holds.size;
+ el('filters').hidden=!held;
+ if(!held)return;
+ for(const [reason,count] of [['',held],...counts]){
+  const button=document.createElement('button');
+  button.textContent=(reason||'All')+' ('+count+')';
+  button.setAttribute('aria-pressed',String(!reason));
+  button.onclick=()=>{
+   for(const option of group.children)option.setAttribute('aria-pressed',String(option===button));
+   for(const [item,reasons] of holds)item.hidden=!!reason && !reasons.includes(reason);
+  };
+  group.append(button);
+ }
+}
+function render(){
+ closePreview();
+ const {rows,records,fresh}=inspect();
+ const held=rows.filter(r=>r.reason).length;
+ el('stats').textContent=fresh.length+' new / '+held+' held / '+(rows.length-held-fresh.length)+' exported';
+ el('save').disabled=!fresh.length||!storageOK;
+ el('list').replaceChildren();
+ const holds=new Map();
+ for(const r of rows.sort((a,b)=>Boolean(b.reason)-Boolean(a.reason))){
+  const div=document.createElement('div');
+  div.className='item'+(r.reason?' hold':'');
+  for(const val of ['#'+r.line,r.id+'  '+r.name,r.reason||(r.batch?'Exported · Batch '+r.batch:'✓ Ready')]){
+   const cell=document.createElement('span');cell.textContent=val;div.append(cell);
+  }
+  el('list').append(div);
+  if(r.reason)holds.set(div,r.reasons);
+ }
+ renderFilters(holds);
+ showMatches(records);
+ el('count').textContent='Download history ('+jobs.length+')';
+ el('history').replaceChildren();
+ for(const job of [...jobs].reverse()){
+  const line=document.createElement('div');
+  line.textContent='#'+job.number+(job.reprint?' Reprint':' Batch')+' · '+new Date(job.time).toLocaleString()+' · '+job.rows.map(pair=>pair.join(' ')).join(' / ');
+  el('history').append(line);
+ }
+}
+function requestFile(rows,reprint){
+ if(!rows.length||!storageOK)return;
+ const number=jobs.length+1;
+ jobs.push({number,time:Date.now(),rows,reprint});
+ if(!persist()){jobs.pop();render();return}
+ render();
+ const text=rows.map(pair=>pair.join('\t')).join('\r\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([text],{type:'text/tab-separated-values;charset=utf-8'}));
+ a.download='badges-'+(reprint?'reprint-'+rows[0][0]:'batch')+'-'+number+'.tsv';
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+function batchRows(){
+ return inspect().fresh.map(r=>[r.id,r.name]);
+}
+el('save').onclick=()=>{
+ if(storageOK)el('alert').textContent='';
+ const rows=batchRows();
+ if(!rows.length||!storageOK)return render();
+ preview=rows;
+ const list=document.createDocumentFragment();
+ for(const [id] of rows){
+  const item=document.createElement('li');
+  item.textContent=id;
+  list.append(item);
+ }
+ el('ids').replaceChildren(list);
+ el('ids').scrollTop=0;
+ el('title').textContent='Batch preview ('+rows.length+')';
+ el('preview').hidden=false;
+ el('title').focus({preventScroll:true});
+ el('preview').scrollIntoView({block:'nearest'});
+};
+el('cancel').onclick=()=>{closePreview();el('save').focus()};
+el('download').onclick=()=>{
+ if(!preview)return;
+ if(JSON.stringify(batchRows())!==JSON.stringify(preview)){
+  persist();render();
+  el('alert').textContent+=' Roster changed. Preview again before downloading.';
+  return;
+ }
+ requestFile(preview,false);
+};
+el('query').oninput=()=>showMatches(inspect().records);
+el('data').oninput=()=>{persist();render()};
+el('reset').onclick=()=>{el('data').value=sample;persist();render()};
+el('clear').onclick=()=>{
+ if(!confirm('Erase this roster and all download history? Previously exported IDs will be eligible again.'))return;
+ jobs=[];el('data').value='';el('query').value='';persist();render();
+};
+persist();render();
+</script></html>
