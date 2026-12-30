@@ -1,0 +1,5 @@
+{
+  "name": "gatesheet",
+  "env": {"production": {}, "preview": {}},
+  "deploy": {"install": "node --version", "build": "node build.cjs", "output_directory": "dist"}
+}
